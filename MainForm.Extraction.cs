@@ -73,27 +73,22 @@ partial class MainForm
     {
         if (image == null || selectedBorders.Any(b => b == null)) return;
         var corners = ComputeCorners();
-        Mat warped = WarpQuad(image, corners);
-
-        if (extractOrientation != 0)
-        {
-            var rotFlag = extractOrientation switch
-            {
-                1 => RotateFlags.Rotate90Counterclockwise,
-                2 => RotateFlags.Rotate180,
-                _ => RotateFlags.Rotate90Clockwise
-            };
-            Mat rotated = new Mat();
-            Cv2.Rotate(warped, rotated, rotFlag);
-            warped.Dispose();
-            warped = rotated;
-        }
-
         string outPath = NextOutputPath(loadedImagePath!);
-        var jpegParams = new ImageEncodingParam(ImwriteFlags.JpegQuality, 95);
-        Cv2.ImWrite(outPath, warped, jpegParams);
-        warped.Dispose();
-        labelStatus.Text = $"Saved: {Path.GetFileName(outPath)}";
+        string outName = Path.GetFileName(outPath);
+        try
+        {
+            using Mat photo = ExtractPhoto(image, corners);
+            WriteJpeg(photo, outPath);
+        }
+        catch (Exception ex)
+        {
+            // Bords conservés et zone non marquée DONE : on peut réessayer
+            labelStatus.Text = $"Not saved: {outName}";
+            MessageBox.Show(this,
+                $"\"{outName}\" was not saved.\n\n{WriteErrorReason(ex, outPath)}\n\nFolder: {Path.GetDirectoryName(outPath)}",
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
 
         doneCenters.Add(new Point2f(corners.Average(c => c.X), corners.Average(c => c.Y)));
         for (int i = 0; i < 4; i++) selectedBorders[i] = null;
@@ -103,8 +98,55 @@ partial class MainForm
         btnRefine.Enabled = false;
         btnParallel.Enabled = false;
         SetActiveMode(0);
+        labelStatus.Text = $"Saved: {outName}"; // après SetActiveMode, qui réécrit la barre de statut
         UpdateDisplay();
     }
+
+    Mat ExtractPhoto(Mat src, Point2f[] corners)
+    {
+        Mat warped = WarpQuad(src, corners);
+        if (extractOrientation == 0) return warped;
+
+        var rotFlag = extractOrientation switch
+        {
+            1 => RotateFlags.Rotate90Counterclockwise,
+            2 => RotateFlags.Rotate180,
+            _ => RotateFlags.Rotate90Clockwise
+        };
+        Mat rotated = new Mat();
+        Cv2.Rotate(warped, rotated, rotFlag);
+        warped.Dispose();
+        return rotated;
+    }
+
+    // Pas de Cv2.ImWrite : il renvoie false sans dire pourquoi et refuse les noms hors page de codes Windows
+    static void WriteJpeg(Mat img, string path)
+    {
+        if (!Cv2.ImEncode(".jpg", img, out byte[] data, new[] { (int)ImwriteFlags.JpegQuality, 95 }))
+            throw new IOException("The JPEG image could not be created.");
+
+        bool created = false;
+        try
+        {
+            using var file = new FileStream(path, FileMode.CreateNew);
+            created = true;
+            file.Write(data);
+        }
+        catch
+        {
+            // Disque plein par exemple : ne pas laisser une image tronquée
+            if (created) try { File.Delete(path); } catch { }
+            throw;
+        }
+    }
+
+    static string WriteErrorReason(Exception ex, string path) => ex switch
+    {
+        _ when !Directory.Exists(Path.GetDirectoryName(path)) => "The folder no longer exists or cannot be reached.",
+        UnauthorizedAccessException => "Writing is not allowed here (read-only or no permission).",
+        IOException { HResult: unchecked((int)0x80070070) or unchecked((int)0x80070027) } => "The disk is full.",
+        _ => ex.Message
+    };
 
     static Mat WarpQuad(Mat src, Point2f[] quad)
     {

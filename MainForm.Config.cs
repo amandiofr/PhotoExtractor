@@ -114,7 +114,8 @@ partial class MainForm
         catch { Width = 1100; Height = 750; }
     }
 
-    void SaveConfig(string? imagePath = null)
+    // Renvoie null si la config est écrite, sinon la raison de l'échec (aussi affichée dans la barre de statut)
+    string? SaveConfig(string? imagePath = null)
     {
         SaveStateToActiveTab();
         string[] tabPaths = tabs.Count > 1
@@ -132,7 +133,26 @@ partial class MainForm
                                 locrStepChecks.Select(cb => cb.Checked).ToArray(),
                                 viewZoom, viewPan.X, viewPan.Y,
                                 showSettings, tabScrollOffset);
-        File.WriteAllText(configPath,
-            JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }));
+        try
+        {
+            File.WriteAllText(configPath,
+                JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true }));
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            string reason = WriteErrorReason(ex, configPath);
+            labelStatus.Text = $"Settings not saved ({Path.GetFileName(configPath)}): {reason}";
+            return reason;
+        }
+    }
+
+    void OnMainFormClosing(object? sender, FormClosingEventArgs e)
+    {
+        System.Threading.Interlocked.Increment(ref settingsAnimGen);
+        // Pas de boîte de dialogue pendant l'arrêt de Windows
+        if (SaveConfig() is string reason && e.CloseReason == CloseReason.UserClosing)
+            MessageBox.Show(this, $"The settings were not saved.\n\n{reason}\n\nFile: {configPath}",
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }

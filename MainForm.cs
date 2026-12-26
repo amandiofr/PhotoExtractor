@@ -320,7 +320,7 @@ partial class MainForm : Form
         DragEnter += (s, e) => { if (e.Data!.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy; };
         DragDrop  += OnDragDrop;
 
-        FormClosing += (s, e) => { System.Threading.Interlocked.Increment(ref settingsAnimGen); SaveConfig(); };
+        FormClosing += OnMainFormClosing;
         LoadConfig();
         SetActiveMode(0);
         UpdateDisplay();

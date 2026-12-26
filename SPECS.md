@@ -102,6 +102,7 @@ Three clickable elements appear at the centre of the defined quadrilateral:
 - **Extract button** (right of the control panel), enabled only when all 4 borders are defined
 - Processing: `WarpPerspective` (perspective correction) + rotation according to the chosen orientation
 - Output: JPEG at quality 95, auto-named `stem_NN_Extractored.jpg`
+- The status bar shows `Saved: <file>` only once the file is written. If writing fails (read-only folder, missing folder, full disk…), an error dialog names the file and the reason; the area is not marked DONE and the borders are kept, so Extract can be clicked again
 - After extraction: a semi-transparent **DONE** panel appears at the centre of the extracted area and **persists** until:
   - a new image is loaded, **or**
   - a new quadrilateral is defined that encloses that centre (signals a re-extraction attempt of the same area)
@@ -116,6 +117,8 @@ Saved automatically on each image load, restored on startup:
 - All slider values
 - Edges / Lines switch states
 - Open image paths + active tab index
+
+If the config file cannot be written, the status bar says so, and a warning is shown when the window is closed.
 
 ---
 
