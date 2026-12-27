@@ -7,8 +7,8 @@ partial class MainForm
 {
     void AddImageAsTab(string path)
     {
-        var mat = Cv2.ImRead(path);
-        if (mat.Empty()) return;
+        var mat = ReadPage(path);
+        if (mat == null) return;
         if (activeTabIdx >= 0 && activeTabIdx < tabs.Count) SaveStateToActiveTab();
         if (tabs.Count == 1 && tabs[0].Image == null) tabs.RemoveAt(0);
         var state = new ImageState { Image = mat, ImagePath = path };

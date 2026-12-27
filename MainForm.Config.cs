@@ -29,8 +29,9 @@ partial class MainForm
             ?.Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".bmp" or ".tiff" or ".tif")
             .ToArray();
         if (files == null || files.Length == 0) return;
-        if (files.Length == 1) { LoadImage(files[0]); return; }
-        foreach (var f in files) AddImageAsTab(f);
+        if (files.Length == 1) LoadImage(files[0]);
+        else foreach (var f in files) AddImageAsTab(f);
+        BeginInvoke(ReportOpenErrors); // en différé : une boîte de dialogue ici bloquerait l'Explorateur
     }
 
     void OnOpen(object? sender, EventArgs e)
@@ -41,12 +42,54 @@ partial class MainForm
             Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp;*.tiff"
         };
         if (dialog.ShowDialog() == DialogResult.OK) LoadImage(dialog.FileName);
+        ReportOpenErrors();
+    }
+
+    // Pas de Cv2.ImRead : il refuse les noms hors page de codes Windows et les chemins de plus de 260 caractères
+    Mat? ReadPage(string path)
+    {
+        string reason;
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var data = new byte[file.Length];
+            file.ReadExactly(data);
+            var mat = data.Length > 0 ? Cv2.ImDecode(data, ImreadModes.Color) : new Mat();
+            if (!mat.Empty()) return mat;
+            mat.Dispose();
+            reason = "not a readable image.";
+        }
+        catch (Exception ex)
+        {
+            reason = ex switch
+            {
+                FileNotFoundException or DirectoryNotFoundException => "the file no longer exists.",
+                UnauthorizedAccessException => "access to the file is denied.",
+                IOException { HResult: unchecked((int)0x80070020) } => "the file is in use by another program.",
+                OpenCVException => "not a readable image.",
+                _ => ex.Message
+            };
+        }
+        openErrors.Add($"\"{Path.GetFileName(path)}\": {reason}");
+        return null;
+    }
+
+    // Une seule boîte de dialogue pour toutes les pages refusées
+    void ReportOpenErrors()
+    {
+        if (openErrors.Count == 0) return;
+        const int max = 10;
+        string list = string.Join("\n", openErrors.Take(max));
+        if (openErrors.Count > max) list += $"\n… and {openErrors.Count - max} more";
+        string title = openErrors.Count == 1 ? "This page could not be opened:" : $"{openErrors.Count} pages could not be opened:";
+        openErrors.Clear();
+        MessageBox.Show(this, $"{title}\n\n{list}", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
     void LoadImage(string path)
     {
-        var mat = Cv2.ImRead(path);
-        if (mat.Empty()) return;
+        var mat = ReadPage(path);
+        if (mat == null) return;
         image = mat;
         edges = null; houghLines = null;
         loadedImagePath = path;
@@ -95,7 +138,7 @@ partial class MainForm
             if (validPaths.Length > 1)
             {
                 foreach (var p in validPaths) AddImageAsTab(p);
-                int target = Math.Clamp(cfg.ActiveTab, 0, tabs.Count - 1);
+                int target = Math.Clamp(cfg.ActiveTab, 0, Math.Max(0, tabs.Count - 1));
                 if (target != activeTabIdx) SwitchToTab(target);
                 tabScrollOffset = cfg.TabScrollOffset;
                 RefreshTabPanel();

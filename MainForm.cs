@@ -106,6 +106,7 @@ partial class MainForm : Form
     PointF panAtDragStart;
 
     string? loadedImagePath;
+    readonly List<string> openErrors = new();
     Bitmap? cinemaBg;
 
     public MainForm()
@@ -321,6 +322,7 @@ partial class MainForm : Form
         DragDrop  += OnDragDrop;
 
         FormClosing += OnMainFormClosing;
+        Shown += (s, e) => ReportOpenErrors(); // pages de la session précédente devenues illisibles
         LoadConfig();
         SetActiveMode(0);
         UpdateDisplay();

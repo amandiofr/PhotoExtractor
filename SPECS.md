@@ -11,6 +11,8 @@ Windows application (WinForms / .NET 10) for manually extracting photographs glu
 - **Open button** (left of the control panel) or **Ctrl+O**: opens an image file
 - **Drag & drop** of a single file: replaces the current image without creating a new tab
 - **Drag & drop of N files**: creates N tabs (one per image)
+- Any Windows file name or folder is accepted (all alphabets, long paths)
+- Pages that cannot be opened (damaged, missing, locked…) are listed in a single error dialog with the reason; the current page stays open. Same at startup for the pages of the previous session
 - When no image is loaded: a full-screen psychedelic graphic is displayed (HSL plasma)
 
 ---
