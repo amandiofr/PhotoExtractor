@@ -39,7 +39,7 @@ partial class MainForm
         using var dialog = new OpenFileDialog
         {
             Title = "Choose an album page",
-            Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp;*.tiff"
+            Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff"
         };
         if (dialog.ShowDialog() == DialogResult.OK) LoadImage(dialog.FileName);
         ReportOpenErrors();
@@ -112,6 +112,23 @@ partial class MainForm
         RefreshTabPanel();
     }
 
+    // Recentre la fenêtre sur un écran si sa barre de titre n'y est plus (écran débranché, ancienne config d'une fenêtre réduite)
+    Rectangle OnScreen(Rectangle r)
+    {
+        if (r.Width < MinimumSize.Width || r.Height < MinimumSize.Height) r.Size = new System.Drawing.Size(1100, 750);
+        const int grab = 100; // largeur de barre de titre à garder pour pouvoir attraper la fenêtre
+        int caption = SystemInformation.CaptionHeight;
+        foreach (var s in Screen.AllScreens)
+        {
+            var visible = Rectangle.Intersect(new Rectangle(r.X, r.Y, r.Width, caption), s.WorkingArea);
+            if (visible.Width >= grab && visible.Height >= caption / 2) return r;
+        }
+        var near = Screen.AllScreens.FirstOrDefault(s => s.WorkingArea.IntersectsWith(r)) ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
+        var area = near.WorkingArea;
+        int w = Math.Min(r.Width, area.Width), h = Math.Min(r.Height, area.Height);
+        return new Rectangle(area.X + (area.Width - w) / 2, area.Y + (area.Height - h) / 2, w, h);
+    }
+
     void LoadConfig()
     {
         if (!File.Exists(configPath)) { Width = 1100; Height = 750; return; }
@@ -119,8 +136,7 @@ partial class MainForm
         {
             var cfg = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(configPath))!;
             StartPosition = FormStartPosition.Manual;
-            Left = cfg.WindowLeft; Top = cfg.WindowTop;
-            Width = cfg.WindowWidth; Height = cfg.WindowHeight;
+            Bounds = OnScreen(new Rectangle(cfg.WindowLeft, cfg.WindowTop, cfg.WindowWidth, cfg.WindowHeight));
             sliderBlur.Value = Math.Clamp(cfg.Blur, sliderBlur.Minimum, sliderBlur.Maximum);
             sliderLow.Value  = Math.Clamp(cfg.Low,  sliderLow.Minimum,  sliderLow.Maximum);
             sliderHigh.Value = Math.Clamp(cfg.High, sliderHigh.Minimum, sliderHigh.Maximum);
@@ -168,7 +184,9 @@ partial class MainForm
             ?? (tabs.Count > 0 ? (tabs[activeTabIdx >= 0 ? activeTabIdx : 0].ImagePath ?? "") : "")
             ?? (File.Exists(configPath) ? (JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(configPath))?.ImagePath ?? "") : "");
         int activeTab = tabs.Count > 1 ? Math.Max(0, activeTabIdx) : 0;
-        var cfg = new AppConfig(singlePath, Left, Top, Width, Height,
+        // Réduite, la fenêtre est placée par Windows en -32000 : garder sa position d'avant
+        var win = WindowState == FormWindowState.Minimized ? RestoreBounds : Bounds;
+        var cfg = new AppConfig(singlePath, win.Left, win.Top, win.Width, win.Height,
                                 sliderBlur.Value, sliderLow.Value, sliderHigh.Value,
                                 checkEdges.Checked, checkLines.Checked,
                                 sliderMinLen.Value, sliderGap.Value,

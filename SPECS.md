@@ -8,7 +8,7 @@ Windows application (WinForms / .NET 10) for manually extracting photographs glu
 
 ## Loading Images
 
-- **Open button** (left of the control panel) or **Ctrl+O**: opens an image file
+- **Open button** (left of the control panel) or **Ctrl+O**: opens an image file (`.jpg`, `.jpeg`, `.png`, `.bmp`, `.tif`, `.tiff`; same formats for drag & drop)
 - **Drag & drop** of a single file: replaces the current image without creating a new tab
 - **Drag & drop of N files**: creates N tabs (one per image)
 - Any Windows file name or folder is accepted (all alphabets, long paths)
@@ -115,7 +115,7 @@ Three clickable elements appear at the centre of the defined quadrilateral:
 
 Saved automatically on each image load, restored on startup:
 
-- Window position and size
+- Window position and size (the normal ones if the window is minimized when closed). If its title bar would no longer be on any screen at startup, the window is centered on a screen instead
 - All slider values
 - Edges / Lines switch states
 - Open image paths + active tab index
